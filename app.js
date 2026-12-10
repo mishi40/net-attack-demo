@@ -19,193 +19,16 @@ function texToHTML(tex) {
 }
 
 /* ============ Python(NetworkX)側 ============ */
-const PYTHON_CODE = `
-import json
-import random
-import networkx as nx
+// シミュレーション本体は simulation.py に分けてあり、起動時に取得して Pyodide 上で実行する
+const PY_FILE = "simulation.py";
 
-
-def _load_graph(pajek_text):
-    # Pajek 形式を読み込み、自己ループを除いた無向単純グラフ(ノード 0..n-1)に変換する
-    Gm = nx.parse_pajek(pajek_text.splitlines())
-    order = list(Gm.nodes())
-    index = {v: i for i, v in enumerate(order)}
-    G = nx.Graph()
-    G.add_nodes_from(range(len(order)))
-    G.add_edges_from((index[u], index[v]) for u, v in Gm.edges() if u != v)
-
-    # Pajek ファイルに座標があれば利用する
-    coords = []
-    for v in order:
-        d = Gm.nodes[v]
-        try:
-            coords.append((float(d["x"]), float(d["y"])))
-        except (KeyError, TypeError, ValueError):
-            coords = None
-            break
-    return G, coords
-
-
-def _layout(G, coords, seed):
-    n = G.number_of_nodes()
-    if coords is not None and len(coords) == n:
-        xs = [c[0] for c in coords]
-        ys = [c[1] for c in coords]
-        if max(xs) - min(xs) > 0 or max(ys) - min(ys) > 0:
-            return xs, ys
-    pos = nx.spring_layout(G, seed=seed)
-    return (
-        [float(pos[v][0]) for v in range(n)],
-        [float(pos[v][1]) for v in range(n)],
-    )
-
-
-def _removal_order(G, strategy, rng):
-    nodes = list(G.nodes())
-    rng.shuffle(nodes)
-    if strategy == "random":
-        return nodes
-    if strategy == "hd":
-        # HD 攻撃: 初期次数の高い順に除去(再計算なし、同次数はランダム順)
-        deg = dict(G.degree())
-        nodes.sort(key=lambda v: deg[v], reverse=True)
-        return nodes
-    # rb: RB 攻撃。除去のたびに媒介中心性を再計算し、最大のノードを除去する。
-    # 除去で値が変わるのは除去ノードが属していた成分だけなので、その成分のみ再計算する
-    # (未正規化の媒介中心性は成分をまたぐ最短路を持たないため全体計算と一致する)
-    H = G.copy()
-    tiebreak = {v: rng.random() for v in G.nodes()}
-    order = []
-    bc = nx.betweenness_centrality(H, normalized=False)
-    while H.number_of_nodes():
-        if H.number_of_edges() == 0:
-            # エッジが尽きると媒介中心性は全て 0 なので残りはランダム順で除去
-            rest = list(H.nodes())
-            rest.sort(key=lambda v: tiebreak[v])
-            order.extend(rest)
-            break
-        v = max(H.nodes(), key=lambda x: (bc[x], tiebreak[x]))
-        comp = nx.node_connected_component(H, v)
-        H.remove_node(v)
-        bc.pop(v, None)
-        order.append(v)
-        affected = comp - {v}
-        if affected:
-            bc.update(nx.betweenness_centrality(H.subgraph(affected), normalized=False))
-    return order
-
-
-def _curve(G, order):
-    # 除去順を逆再生し union-find でノードを追加していくと、
-    # 全ての除去数 k について成分サイズが O(N+E) 級で求まる
-    n = G.number_of_nodes()
-    adj = [[] for _ in range(n)]
-    for u, v in G.edges():
-        adj[u].append(v)
-        adj[v].append(u)
-    parent = [-1] * n
-    size = [0] * n
-    present = [False] * n
-    cnt = {}  # 成分サイズ -> その成分数
-
-    def find(x):
-        root = x
-        while parent[root] != root:
-            root = parent[root]
-        while parent[x] != root:
-            parent[x], x = root, parent[x]
-        return root
-
-    def cnt_add(s, d):
-        c = cnt.get(s, 0) + d
-        if c:
-            cnt[s] = c
-        else:
-            cnt.pop(s, None)
-
-    S1 = [0.0] * (n + 1)
-    S2 = [0.0] * (n + 1)
-    for i in range(n - 1, -1, -1):
-        v = order[i]
-        parent[v] = v
-        size[v] = 1
-        present[v] = True
-        cnt_add(1, 1)
-        for u in adj[v]:
-            if present[u]:
-                ru = find(u)
-                rv = find(v)
-                if ru != rv:
-                    if size[ru] < size[rv]:
-                        ru, rv = rv, ru
-                    cnt_add(size[ru], -1)
-                    cnt_add(size[rv], -1)
-                    parent[rv] = ru
-                    size[ru] += size[rv]
-                    cnt_add(size[ru], 1)
-        s1 = 0
-        s2 = 0
-        for s in cnt:
-            if s > s1:
-                s2 = s1
-                s1 = s
-            elif s > s2:
-                s2 = s
-        if cnt.get(s1, 0) > 1:
-            s2 = s1
-        S1[i] = s1
-        S2[i] = s2
-    return S1, S2
-
-
-def run_simulation(params_json):
-    p = json.loads(params_json)
-    strategy = p["strategy"]
-    seed = int(p["seed"])
-
-    G, coords = _load_graph(p["pajek"])
-    n = G.number_of_nodes()
-    if n < 2:
-        raise ValueError("ネットワークのノード数が少なすぎます(N >= 2 が必要)")
-
-    xs, ys = _layout(G, coords, seed)
-    span = max(max(xs) - min(xs), max(ys) - min(ys)) or 1.0
-    cx = (max(xs) + min(xs)) / 2.0
-    cy = (max(ys) + min(ys)) / 2.0
-    norm_pos = [
-        [(xs[v] - cx) / span + 0.5, (ys[v] - cy) / span + 0.5]
-        for v in range(n)
-    ]
-
-    rng = random.Random(seed)
-    order = _removal_order(G, strategy, rng)
-    S1, S2 = _curve(G, order)
-    S = [S1[k] / n for k in range(n + 1)]
-    s2 = [float(S2[k]) for k in range(n + 1)]
-
-    # 頑健性指標 R = (1/N) * sum_{q=1/N..1} S(q)/N
-    R = sum(S[1:]) / n
-    # 臨界値 q_c: 第二最大連結成分サイズが最大となる q
-    kc = max(range(n + 1), key=lambda k: s2[k])
-
-    result = {
-        "n": n,
-        "edges": [[int(u), int(v)] for u, v in G.edges()],
-        "pos": norm_pos,
-        "degree": [int(G.degree(v)) for v in range(n)],
-        "order": [int(v) for v in order],
-        "q": [k / n for k in range(n + 1)],
-        "S": S,
-        "s2": s2,
-        "R": R,
-        "qc": kc / n,
-        "meta": {
-            "edges": G.number_of_edges(),
-            "avg_deg": 2.0 * G.number_of_edges() / n,
-        },
-    }
-    return json.dumps(result)
-`;
+async function fetchPythonCode() {
+  const res = await fetch(PY_FILE, { cache: "no-cache" });
+  if (!res.ok) {
+    throw new Error(PY_FILE + " を取得できませんでした(HTTP " + res.status + ")");
+  }
+  return res.text();
+}
 
 /* ============ 状態 ============ */
 let pyodide = null;
@@ -281,7 +104,7 @@ function componentInfo(k) {
     if (r1 === -1 || size[v] > size[r1]) { r2 = r1; r1 = v; }
     else if (r2 === -1 || size[v] > size[r2]) { r2 = v; }
   }
-  // cat: 0=その他, 1=最大成分, 2=第二成分, 3=除去済み
+  // cat: 0=その他, 1=最大連結成分, 2=第2最大連結成分, 3=除去済み
   const cat = new Int8Array(n);
   for (let v = 0; v < n; v++) {
     if (removed[v]) { cat[v] = 3; continue; }
@@ -329,7 +152,7 @@ function drawNetwork() {
   const colS1 = cssVar("--s1");
   const colS2 = cssVar("--s2");
 
-  // 残存エッジ
+  // 残存リンク
   ctx.strokeStyle = colGrid;
   ctx.lineWidth = 1;
   ctx.globalAlpha = 0.9;
@@ -346,7 +169,7 @@ function drawNetwork() {
   const avgDeg = Math.max(sim.meta.avg_deg, 0.5);
   const radius = (v) => base * (0.7 + 0.45 * Math.sqrt(sim.degree[v] / avgDeg));
 
-  // 除去済み → その他 → 第二 → 最大 の順に上へ重ねる
+  // 除去済み → その他 → 第2最大 → 最大 の順に上へ重ねる
   for (const pass of [3, 0, 2, 1]) {
     for (let v = 0; v < sim.n; v++) {
       if (info.cat[v] !== pass) continue;
@@ -633,10 +456,10 @@ function hoverAt(i, sourceChart, ev) {
   }
 }
 
-const chartS = createLineChart(document.getElementById("chart-s"), {
+const chartS1 = createLineChart(document.getElementById("chart-s1"), {
   colorVar: "--s1",
-  seriesName: "S(q)/N",
-  seriesTex: "S(q)/N",
+  seriesName: "S₁(q)/N",
+  seriesTex: "S_1(q)/N",
   fixedYMax: 1,
   yFmt: (v) => v.toFixed(3),
   yTickFmt: (v) => v.toFixed(1),
@@ -644,10 +467,10 @@ const chartS = createLineChart(document.getElementById("chart-s"), {
 });
 const chartS2 = createLineChart(document.getElementById("chart-s2"), {
   colorVar: "--s2",
-  seriesName: "⟨s⟩",
-  seriesTex: "\\langle s \\rangle",
+  seriesName: "S₂(q)",
+  seriesTex: "S_2(q)",
   fixedYMax: null,
-  yFmt: (v) => v.toFixed(2),
+  yFmt: (v) => String(Math.round(v)),  // S_2(q) はノード数なので整数
   yTickFmt: (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(1)),
   area: false,
 });
@@ -731,7 +554,6 @@ els.play.addEventListener("click", () => {
 els.reset.addEventListener("click", () => { stopPlay(); setK(0); });
 els.q.addEventListener("input", () => { stopPlay(); setK(Number(els.q.value)); });
 
-/* ============ データ表 ============ */
 /* ============ ネットワークデータの取得 ============ */
 async function fetchNetworkText(file) {
   if (netCache.has(file)) return netCache.get(file);
@@ -745,11 +567,13 @@ async function fetchNetworkText(file) {
 }
 
 /* ============ シミュレーション実行 ============ */
+// どの攻撃方法も乱数シード 1 で 1 回だけ試行する(同じ条件なら毎回同じ結果になる)
+const SEED = 1;
+
 function readParams() {
-  // 試行回数 1 回・乱数シード 1 に固定
   return {
     strategy: els.strategy.value,
-    seed: 1,
+    seed: SEED,
   };
 }
 
@@ -778,13 +602,11 @@ async function runSimulation() {
     els.netMeta.innerHTML =
       "総ノード数 " + texToHTML("N = " + sim.n) +
       " / 総リンク数 " + texToHTML("M = " + sim.meta.edges);
-    els.chart1Sub.innerHTML =
-      "頑健性指標 " + texToHTML("R = " + sim.R.toFixed(4));
-    els.chart2Sub.innerHTML =
-      "臨界値 " + texToHTML("q_c = " + sim.qc.toFixed(4));
+    els.chart1Sub.innerHTML = "頑健性指標 " + texToHTML("R = " + sim.R.toFixed(4));
+    els.chart2Sub.innerHTML = "臨界値 " + texToHTML("q_c = " + sim.qc.toFixed(4));
 
-    chartS.setData(sim.q, sim.S);
-    chartS2.setData(sim.q, sim.s2);
+    chartS1.setData(sim.q, sim.S1);
+    chartS2.setData(sim.q, sim.S2);
     setK(0);
   } catch (err) {
     console.error(err);
@@ -845,19 +667,21 @@ async function boot() {
   try {
     if (location.protocol === "file:") {
       throw new Error(
-        "file: で直接開くとネットワークデータを取得できません。" +
-        "ローカル HTTP サーバー経由で開いてください(例: python3 -m http.server)"
+        "file: で直接開くとネットワークデータやシミュレーションコードを取得できません．" +
+        "ローカル HTTP サーバー経由で開いてください(例: python3 -m http.server)．"
       );
     }
     els.loaderMsg.textContent = "ネットワーク一覧を読み込み中…";
     await loadManifest();
+    els.loaderMsg.textContent = "シミュレーションコードを読み込み中…";
+    const pyCode = await fetchPythonCode();
     els.loaderMsg.textContent = "Pyodide を読み込み中…(初回は数十秒かかります)";
     pyodide = await loadPyodide({
       indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/",
     });
     els.loaderMsg.textContent = "NetworkX をインストール中…";
     await pyodide.loadPackage(["networkx", "numpy"]);
-    pyodide.runPython(PYTHON_CODE);
+    pyodide.runPython(pyCode);
     pyRun = pyodide.globals.get("run_simulation");
     els.loader.style.display = "none";
     syncRunButton();

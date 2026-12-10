@@ -28,8 +28,8 @@
       <select id="in-strategy">
         <option value="" selected>―― 選択してください ――</option>
         <option value="random">Random Failure</option>
-        <option value="hd">HD attack (次数順，再計算なし)</option>
-        <option value="rb">RB attack (媒介中心性順，逐次再計算)</option>
+        <option value="hd">HD Attack (次数順，再計算なし)</option>
+        <option value="rb">RB Attack (媒介中心性順，逐次再計算)</option>
       </select>
     </label>
     <button id="btn-run" class="primary" disabled>実行</button>
@@ -42,18 +42,18 @@
     <span id="q-readout">\(q\) = <strong id="q-val">–</strong> (<span id="q-removed">–</span> / <span id="q-total">–</span> ノード除去)</span>
   </div>
 
-  <p id="tiles-note">タイルは表示中のネットワークの値です．</p>
+  <p id="tiles-note">タイルは，ネットワーク図に表示中の攻撃率 \(q\) における値です．</p>
   <div id="tiles">
     <div class="tile card">
       <div class="label">\(q\)</div>
       <div class="value" id="tile-q">–</div>
     </div>
     <div class="tile card">
-      <div class="label">\(S(q)/N\)</div>
+      <div class="label">\(S_1(q)/N\)</div>
       <div class="value" id="tile-s1">–</div>
     </div>
     <div class="tile card">
-      <div class="label">\(\langle s \rangle\)</div>
+      <div class="label">\(S_2(q)\)</div>
       <div class="value" id="tile-s2">–</div>
     </div>
     <div class="tile card">
@@ -72,64 +72,99 @@
       </div>
       <div id="net-legend">
         <span><span class="key" style="background: var(--s1)"></span>最大連結成分</span>
-        <span><span class="key" style="background: var(--s2)"></span>第二最大連結成分</span>
-        <span><span class="key" style="background: var(--ink-muted)"></span>その他の成分</span>
-        <span><span class="key" style="background: transparent; border: 1px solid var(--axis)"></span>被攻撃ノード</span>
+        <span><span class="key" style="background: var(--s2)"></span>第2最大連結成分</span>
+        <span><span class="key" style="background: var(--ink-muted)"></span>その他の連結成分</span>
+        <span><span class="key" style="background: transparent; border: 1px solid var(--axis)"></span>除去ノード</span>
       </div>
       <div id="net-meta"></div>
     </div>
     <div id="charts">
       <div class="card">
-        <h2>最大連結成分サイズ比 \(S(q)/N\)</h2>
-        <p class="sub" id="chart1-sub">頑健性指標 \(R =\)</p>
-        <div class="chart-box" id="chart-s"></div>
+        <h2>最大連結成分サイズ比 \(S_1(q)/N\)</h2>
+        <p class="sub" id="chart1-sub">頑健性指標 \(R\)</p>
+        <div class="chart-box" id="chart-s1"></div>
       </div>
       <div class="card">
-        <h2>第二最大連結成分サイズ \(\langle s \rangle\)</h2>
-        <p class="sub" id="chart2-sub">臨界値 \(q_c =\)</p>
+        <h2>第2最大連結成分サイズ \(S_2(q)\)</h2>
+        <p class="sub" id="chart2-sub">臨界値 \(q_c\)</p>
         <div class="chart-box" id="chart-s2"></div>
       </div>
     </div>
   </div>
 
-  <details id="data-desc" class="card">
-    <summary>ネットワークデータの説明</summary>
+  <details id="defs" class="card">
+    <summary>用語の説明</summary>
     <div class="defs-body">
-      <p>同梱しているネットワークは以下の 4 種類です．</p>
+      <h3>ネットワーク</h3>
+      <ul>
+        <li><strong>ノード，リンク</strong><br>
+          ネットワークを構成する点をノード，2 つのノードを結ぶ線をリンクといいます．ノード総数を \(N\)，リンク総数を \(M\) と書きます．</li>
+        <li><strong>次数</strong> \(k\)<br>
+          ノードがもつリンクの本数です．<br>全ノードの次数の平均を平均次数といい，\(\langle k \rangle = 2M/N\) で求められます．</li>
+        <li><strong>連結成分</strong><br>
+          リンクをたどって互いに行き来できるノードの集まりです．リンクを 1 本ももたないノードも，それだけで 1 つの連結成分とみなします．<br>連結成分に含まれるノード数を，その連結成分のサイズといいます．</li>
+        <li><strong>最大連結成分，第2最大連結成分</strong><br>
+          サイズが最も大きい連結成分と，2 番目に大きい連結成分です．<br>攻撃率 \(q\) におけるそれぞれのサイズを \(S_1(q)\)，\(S_2(q)\) と書きます．</li>
+        <li><strong>媒介中心性</strong><br>
+          ほかのノードどうしを結ぶ最短経路のうち，そのノードを経由するものの割合を，すべてのノードの組について足し合わせた量です．<br>値が大きいノードほど，ネットワーク内の中継点として重要です．</li>
+      </ul>
+
+      <h3>攻撃</h3>
+      <ul>
+        <li><strong>攻撃</strong><br>
+          ネットワークからノードを 1 つずつ除去していく操作です．ノードを除去すると，そのノードがもつリンクもすべて取り除かれます．</li>
+        <li><strong>攻撃率</strong> \(q\)<br>
+          全ノードのうち除去したノードの割合です．ノードを 1 つずつ除去するため，\(q = 0, 1/N, 2/N, \ldots, 1\) の値をとります．</li>
+        <li><strong>Random Failure</strong><br>
+          ノードを無作為な順に除去します．機器の故障など，偶発的な障害を想定しています．</li>
+        <li><strong>HD Attack</strong> (High Degree Attack)<br>
+          攻撃前のネットワークにおける次数が大きい順にノードを除去します．除去の途中で次数を計算し直すことはしません．<br>ハブを狙った意図的な攻撃を想定しています．</li>
+        <li><strong>RB Attack</strong> (Recalculated Betweenness Attack)<br>
+          ノードを 1 つ除去するたびに，残ったネットワークで媒介中心性を計算し直し，その値が最大のノードを次に除去します．<br>計算量が多いため，実行には時間がかかります．</li>
+      </ul>
+      <p>HD Attack と RB Attack では，次数(または媒介中心性)が等しいノードどうしの除去の順番を無作為に決めます．<br>
+        いずれの攻撃方法も，乱数シードを 1 に固定した 1 回の試行の結果を表示します．そのため，同じネットワークと攻撃方法の組み合わせでは毎回同じ結果になります．</p>
+
+      <h3>指標</h3>
+      <ul>
+        <li><strong>最大連結成分サイズ比</strong> \(S_1(q)/N\)<br>
+          全ノードのうち最大連結成分に含まれるノードの割合です．ネットワーク全体がどの程度つながりを保っているかを表します．</li>
+        <li><strong>第2最大連結成分サイズ</strong> \(S_2(q)\)<br>
+          第2最大連結成分に含まれるノード数です．最大連結成分が分裂してネットワークが分断される付近で大きくなります．</li>
+        <li><strong>連結成分数</strong><br>
+          除去されずに残ったノードがなす連結成分の個数です．</li>
+        <li><strong>頑健性指標</strong> \(R\)
+          \[ R = \frac{1}{N} \sum_{q=1/N}^{1} \frac{S_1(q)}{N} \]
+          \(S_1(q)/N\) の曲線の下側の面積に相当し，\(0 < R < 1/2\) の値をとります．値が大きいほど攻撃に対して頑健であることを表します．<br>
+          臨界値 \(q_c\) に加えて \(R\) を比べることで，崩壊の急峻さの違いもわかります．</li>
+        <li><strong>臨界値</strong> \(q_c\)<br>
+          \(S_2(q)\) が最大となる攻撃率 \(q\) を，ネットワークの分断が起こる臨界値とします．最大となる \(q\) が複数あるときは，そのうち最小のものとします．</li>
+      </ul>
+    </div>
+  </details>
+
+  <details id="data-desc" class="card">
+    <summary>ネットワークデータについて</summary>
+    <div class="defs-body">
+      <p>同梱しているネットワークは以下の 4 種類です．<br>
+        Scale-Free，Random Regular，Square Lattice の 3 つはノード総数 \(N = 100\)，平均次数 \(\langle k \rangle = 4\)(リンク総数 \(M = 200\))で揃えてあるため，構造の違いによる頑健性の差を比較できます．</p>
       <ul>
         <li>
-          <strong>Scale-Free</strong> (\(N = 100\), \(m = 2\))<br>
-          ほとんどのノードが少数のリンクをもつ一方，ハブ(非常に多くのリンクをもつノード)がごく少数存在します．<br>現実のネットワークに近い構造をもち，弱点を狙った攻撃に対しては極度に脆弱であることが知られています．
+          <strong>Scale-Free</strong> (\(N = 100\), \(\langle k \rangle = 4\))<br>
+          ほとんどのノードが少数のリンクしかもたない一方，ハブ(非常に多くのリンクをもつノード)がごく少数存在するネットワークです．<br>現実のネットワークに近い構造をもち，Random Failure には頑健である一方，ハブを狙った攻撃には極めて脆弱であることが知られています．
         </li>
         <li>
           <strong>Random Regular</strong> (\(N = 100\), \(d = 4\))<br>
-          すべてのノードの次数が \(d\) に等しくなるように，リンクをランダムに張ったグラフです．<br>最適な頑健性をもつネットワークであることが知られています．
+          すべてのノードの次数が \(d\) に等しくなるように，リンクをランダムに張ったネットワークです．<br>最適な頑健性をもつネットワークであることが知られています．
         </li>
         <li>
-          <strong>Square Lattice</strong> (\(N = 100\), 周期的境界条件を適用)<br>
-          各ノードが上下左右のノードと結ばれた格子状のネットワークです．
+          <strong>Square Lattice</strong> (\(N = 100\), 周期的境界条件)<br>
+          \(10 \times 10\) の格子上で，各ノードが上下左右のノードと結ばれたネットワークです．<br>周期的境界条件により格子の端どうしもつながっているため，すべてのノードの次数は 4 です．
         </li>
         <li>
           <strong>Zachary Karate Club</strong> (\(N = 34\))<br>
           ある大学の空手クラブにおけるメンバーの交友関係を記録した実データです．<br>対立により 2 つのグループへ分裂した事例として知られています．
         </li>
-      </ul>
-    </div>
-  </details>
-
-  <details id="defs" class="card">
-    <summary>指標の定義</summary>
-    <div class="defs-body">
-      <p>ノード総数を \(N\)，攻撃率(除去ノードの割合)を \(q = 1/N, 2/N, \cdots , 1\) とし，<br>除去後の最大連結成分，第二最大連結成分のノード数をそれぞれ \(S(q), \langle s \rangle\) と書きます．</p>
-      <ul>
-        <li><strong>最大連結成分サイズ比</strong> \(S(q)/N\)</li>
-        <li><strong>第二最大連結成分サイズ</strong> \(\langle s \rangle\)</li>
-        <li><strong>頑健性指標</strong>
-          \[ R = \frac{1}{N} \sum_{q=1/N}^{1} \frac{S(q)}{N} \]
-          \(S(q)/N\) の変化を表す曲線下の面積であり，値が大きいほど攻撃に対して頑健であることを表します(最大値は0.5)．<br>臨界値(後述)だけでなく，\(R\) の値を比較することで崩壊の急峻さがわかります．</li>
-        <li><strong>臨界値</strong>
-          \[ q_c = \operatorname*{arg\,max}_{q} \, \langle s \rangle \]
-          第二最大連結成分サイズがピークとなる攻撃率を分断が起こる臨界値としています．</li>
       </ul>
     </div>
   </details>
