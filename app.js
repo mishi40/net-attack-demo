@@ -104,7 +104,7 @@ function componentInfo(k) {
     if (r1 === -1 || size[v] > size[r1]) { r2 = r1; r1 = v; }
     else if (r2 === -1 || size[v] > size[r2]) { r2 = v; }
   }
-  // cat: 0=その他, 1=最大連結成分, 2=第2最大連結成分, 3=除去済み
+  // cat: 0=その他, 1=最大連結成分, 2=第二最大連結成分, 3=除去済み
   const cat = new Int8Array(n);
   for (let v = 0; v < n; v++) {
     if (removed[v]) { cat[v] = 3; continue; }
@@ -169,7 +169,7 @@ function drawNetwork() {
   const avgDeg = Math.max(sim.meta.avg_deg, 0.5);
   const radius = (v) => base * (0.7 + 0.45 * Math.sqrt(sim.degree[v] / avgDeg));
 
-  // 除去済み → その他 → 第2最大 → 最大 の順に上へ重ねる
+  // 除去済み → その他 → 第二最大 → 最大 の順に上へ重ねる
   for (const pass of [3, 0, 2, 1]) {
     for (let v = 0; v < sim.n; v++) {
       if (info.cat[v] !== pass) continue;

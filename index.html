@@ -72,7 +72,7 @@
       </div>
       <div id="net-legend">
         <span><span class="key" style="background: var(--s1)"></span>最大連結成分</span>
-        <span><span class="key" style="background: var(--s2)"></span>第2最大連結成分</span>
+        <span><span class="key" style="background: var(--s2)"></span>第二最大連結成分</span>
         <span><span class="key" style="background: var(--ink-muted)"></span>その他の連結成分</span>
         <span><span class="key" style="background: transparent; border: 1px solid var(--axis)"></span>除去ノード</span>
       </div>
@@ -85,7 +85,7 @@
         <div class="chart-box" id="chart-s1"></div>
       </div>
       <div class="card">
-        <h2>第2最大連結成分サイズ \(S_2(q)\)</h2>
+        <h2>第二最大連結成分サイズ \(S_2(q)\)</h2>
         <p class="sub" id="chart2-sub">臨界値 \(q_c\)</p>
         <div class="chart-box" id="chart-s2"></div>
       </div>
@@ -99,45 +99,45 @@
       <ul>
         <li><strong>ノード，リンク</strong><br>
           ネットワークを構成する点をノード，2 つのノードを結ぶ線をリンクといいます．ノード総数を \(N\)，リンク総数を \(M\) と書きます．</li>
-        <li><strong>次数</strong> \(k\)<br>
+        <li><strong>次数 \(k\)</strong><br>
           ノードがもつリンクの本数です．<br>全ノードの次数の平均を平均次数といい，\(\langle k \rangle = 2M/N\) で求められます．</li>
         <li><strong>連結成分</strong><br>
           リンクをたどって互いに行き来できるノードの集まりです．リンクを 1 本ももたないノードも，それだけで 1 つの連結成分とみなします．<br>連結成分に含まれるノード数を，その連結成分のサイズといいます．</li>
-        <li><strong>最大連結成分，第2最大連結成分</strong><br>
+        <li><strong>最大連結成分，第二最大連結成分</strong><br>
           サイズが最も大きい連結成分と，2 番目に大きい連結成分です．<br>攻撃率 \(q\) におけるそれぞれのサイズを \(S_1(q)\)，\(S_2(q)\) と書きます．</li>
         <li><strong>媒介中心性</strong><br>
-          ほかのノードどうしを結ぶ最短経路のうち，そのノードを経由するものの割合を，すべてのノードの組について足し合わせた量です．<br>値が大きいノードほど，ネットワーク内の中継点として重要です．</li>
+          他のノードどうしを結ぶ最短経路が，どの程度着目ノードを経由するかを表す指標です．<br>値が大きいノードほど，ネットワーク内の中継点として重要です．</li>
       </ul>
 
       <h3>攻撃</h3>
       <ul>
         <li><strong>攻撃</strong><br>
           ネットワークからノードを 1 つずつ除去していく操作です．ノードを除去すると，そのノードがもつリンクもすべて取り除かれます．</li>
-        <li><strong>攻撃率</strong> \(q\)<br>
+        <li><strong>攻撃率 \(q\)</strong><br>
           全ノードのうち除去したノードの割合です．ノードを 1 つずつ除去するため，\(q = 0, 1/N, 2/N, \ldots, 1\) の値をとります．</li>
         <li><strong>Random Failure</strong><br>
           ノードを無作為な順に除去します．機器の故障など，偶発的な障害を想定しています．</li>
-        <li><strong>HD Attack</strong> (High Degree Attack)<br>
+        <li><strong>HD Attack</strong> (High Degree)<br>
           攻撃前のネットワークにおける次数が大きい順にノードを除去します．除去の途中で次数を計算し直すことはしません．<br>ハブを狙った意図的な攻撃を想定しています．</li>
-        <li><strong>RB Attack</strong> (Recalculated Betweenness Attack)<br>
-          ノードを 1 つ除去するたびに，残ったネットワークで媒介中心性を計算し直し，その値が最大のノードを次に除去します．<br>計算量が多いため，実行には時間がかかります．</li>
+        <li><strong>RB Attack</strong> (Recalculated Betweenness)<br>
+          ノードを 1 つ除去するたびに，残ったネットワークで媒介中心性を計算し直し，その値が最大のノードを次に除去します．<br>破壊力が非常に高いですが，計算量が多いため，実行には時間がかかります．</li>
       </ul>
-      <p>HD Attack と RB Attack では，次数(または媒介中心性)が等しいノードどうしの除去の順番を無作為に決めます．<br>
-        いずれの攻撃方法も，乱数シードを 1 に固定した 1 回の試行の結果を表示します．そのため，同じネットワークと攻撃方法の組み合わせでは毎回同じ結果になります．</p>
+      <p>&#8251;1.&ensp;HD Attack と RB Attack では，次数(または媒介中心性)が等しいノードどうしの除去の順番を無作為に決めます．<br>
+        &#8251;2.&ensp;いずれの攻撃方法も，乱数シードを固定した 1 回の試行の結果を表示します．そのため，同じネットワークと攻撃方法の組み合わせでは毎回同じ結果になります．</p>
 
       <h3>指標</h3>
       <ul>
-        <li><strong>最大連結成分サイズ比</strong> \(S_1(q)/N\)<br>
+        <li><strong>最大連結成分サイズ比 \(S_1(q)/N\)</strong><br>
           全ノードのうち最大連結成分に含まれるノードの割合です．ネットワーク全体がどの程度つながりを保っているかを表します．</li>
-        <li><strong>第2最大連結成分サイズ</strong> \(S_2(q)\)<br>
-          第2最大連結成分に含まれるノード数です．最大連結成分が分裂してネットワークが分断される付近で大きくなります．</li>
+        <li><strong>第二最大連結成分サイズ \(S_2(q)\)</strong><br>
+          第二最大連結成分に含まれるノード数です．ネットワークが分断される(最大連結成分が崩壊する)攻撃率付近で大きくなります．</li>
         <li><strong>連結成分数</strong><br>
           除去されずに残ったノードがなす連結成分の個数です．</li>
-        <li><strong>頑健性指標</strong> \(R\)
+        <li><strong>頑健性指標 \(R\)</strong>
           \[ R = \frac{1}{N} \sum_{q=1/N}^{1} \frac{S_1(q)}{N} \]
-          \(S_1(q)/N\) の曲線の下側の面積に相当し，\(0 < R < 1/2\) の値をとります．値が大きいほど攻撃に対して頑健であることを表します．<br>
+          \(S_1(q)/N\) の曲線の下側の面積に相当し，最大値は 0.5 です．値が大きいほど攻撃に対して頑健であることを表します．<br>
           臨界値 \(q_c\) に加えて \(R\) を比べることで，崩壊の急峻さの違いもわかります．</li>
-        <li><strong>臨界値</strong> \(q_c\)<br>
+        <li><strong>臨界値 \(q_c\)</strong><br>
           \(S_2(q)\) が最大となる攻撃率 \(q\) を，ネットワークの分断が起こる臨界値とします．最大となる \(q\) が複数あるときは，そのうち最小のものとします．</li>
       </ul>
     </div>
@@ -147,7 +147,7 @@
     <summary>ネットワークデータについて</summary>
     <div class="defs-body">
       <p>同梱しているネットワークは以下の 4 種類です．<br>
-        Scale-Free，Random Regular，Square Lattice の 3 つはノード総数 \(N = 100\)，平均次数 \(\langle k \rangle = 4\)(リンク総数 \(M = 200\))で揃えてあるため，構造の違いによる頑健性の差を比較できます．</p>
+        Scale-Free，Random Regular，Square Lattice の 3 つはノード総数 \(N = 100\)，平均次数 \(\langle k \rangle = 4\) (リンク総数 \(M = 200\))で揃えてあるため，構造の違いによる頑健性の差を比較できます．</p>
       <ul>
         <li>
           <strong>Scale-Free</strong> (\(N = 100\), \(\langle k \rangle = 4\))<br>
